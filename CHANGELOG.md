@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Lead Workspace Pending Filter**: Clicking the "Pending Review" card now shows events in `pending_stage2`, `pending_executive`, and `needs_reschedule` instead of an empty list.
+
 ## [1.1.0] - 2026-12-11
 
 ### Added
@@ -32,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Accessibility & Mobile 360px Polish (`#121`)**: Standardized modals with keyboard `Escape` closing, focus trapping, and proper screen-reader labels, added accessible labels to search controls, and fixed horizontal overflow on 360px mobile screens for the notification inbox and report tables.
 - **Error Handling & Export Safety (`#122`)**: Sanitized CSV export filenames, mapped password-reset errors to clear user messages, surfaced notification read-status errors instead of failing silently, and added a fallback when copying event links.
 
-- **Lead Workspace Pending Filter**: Clicking the "Pending Review" card now shows events in `pending_stage2`, `pending_executive`, and `needs_reschedule` instead of an empty list.
+
 
 ### Security
 
