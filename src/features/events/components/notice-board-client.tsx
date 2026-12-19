@@ -272,7 +272,7 @@ export function NoticeBoardClient({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search club or venue..."
-              className="w-full pl-8.5 pr-7 py-1.5 rounded-xl bg-zinc-50/70 border border-zinc-200/90 text-xs text-zinc-800 placeholder-zinc-400 focus:bg-white focus:outline-none focus:border-zinc-400 shadow-2xs"
+              className="w-full pl-8.5 pr-7 py-1.5 rounded-xl bg-zinc-50/70 border border-zinc-200/90 text-xs text-zinc-800 placeholder-zinc-500 focus:bg-white focus:outline-none focus:border-zinc-400 shadow-2xs"
             />
             {search && (
               <button
@@ -464,11 +464,30 @@ export function NoticeBoardClient({
           {loading ? (
             <div className="p-16 text-center">
               <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-              <p className="text-xs text-zinc-400">Loading campus calendar...</p>
+              <p className="text-xs text-zinc-500">Loading campus calendar...</p>
             </div>
           ) : error ? (
             <div className="p-8 m-6 text-center rounded-2xl border border-rose-200 bg-rose-50 text-rose-800">
               <p className="text-sm font-medium">{error}</p>
+            </div>
+          ) : filteredEvents.length === 0 && hasActiveFilters ? (
+            <div className="px-4 py-10 text-center">
+              <div className="w-12 h-12 rounded-full bg-zinc-100 text-zinc-500 flex items-center justify-center mx-auto mb-3">
+                <Search className="w-5 h-5" />
+              </div>
+              <h3 className="text-base font-semibold text-zinc-900 mb-1">
+                No events match your filters
+              </h3>
+              <p className="text-xs text-zinc-500 max-w-sm mx-auto mb-4">
+                Try adjusting your search terms or filters to see more events.
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleResetFilters}
+              >
+                Reset Filters
+              </Button>
             </div>
           ) : viewMode === "cards" && filteredEvents.length === 0 ? (
             <div className="text-center py-24 p-8 my-auto">
@@ -497,21 +516,6 @@ export function NoticeBoardClient({
             </div>
           ) : (
             <>
-              {filteredEvents.length === 0 && hasActiveFilters && (
-                <div className="px-4 py-2 bg-zinc-50 border-b border-zinc-200/80 flex items-center justify-between text-xs text-zinc-700 shrink-0">
-                  <div className="flex items-center gap-2">
-                    <Search className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                    <span>No events match your current filters in this view.</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleResetFilters}
-                    className="text-xs font-semibold text-zinc-900 hover:underline transition-colors cursor-pointer shrink-0"
-                  >
-                    Reset Filters
-                  </button>
-                </div>
-              )}
               {viewMode === "month" && (
                 <MonthView
                   events={filteredEvents}
