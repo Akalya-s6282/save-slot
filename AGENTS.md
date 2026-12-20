@@ -60,6 +60,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   * `develop`: Integration & Staging branch. Protected. Direct push blocked. All regular work converges here first.
 * **The Universal Rule (`feat`, `fix`, `chore`, `refactor`)**:
   * **ALL regular work branches from `develop` and targets `develop` via PR.**
+  * **Fork Workflow**: Treat fork `main` and `develop` strictly as mirrors of `upstream` (`builderclan/save-slot`). Always start a fresh topic branch from `upstream/develop` and open the PR from `<fork>:topic-branch` → `builderclan/save-slot:develop`. Never merge work into fork `develop`, never merge `upstream/main` into a topic branch, and never reuse an already-merged branch for follow-up PRs (see `CONTRIBUTING.md`).
   * **Chores are NOT exempt**: Dependency upgrades, tooling updates, and config changes must go through `develop` first to verify builds/tests in preview and avoid lockfile/branch drift.
   * Only production releases target `main` (via PR from `develop` → `main`).
   * **Emergency Hotfix Exception**: Only if production is actively crashing, branch `hotfix/*` from `main`, PR into `main`, and immediately backport `main` into `develop`.
@@ -85,7 +86,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Communication & Explanation Style
 
 * **Conversations & Technical Explanations**: Explain issues, root causes, and system behavior in clear, natural, human-readable language (plain cause-and-effect and concrete examples) while keeping full technical precision (exact file paths, symbol names, endpoints, schemas, and queries).
-* **PR Descriptions (Why First, Surgical Paths)**: Lead `## Problem` and `## Solution` with plain-English *why* and impact rather than narrating the diff with internal variable names. Include file paths, endpoints, or key symbols only when they orient the reviewer or clarify a contract, and follow `.github/pull_request_template.md`.
+* **PR Descriptions (Why First, Surgical Paths)**: Lead `## Problem` and `## Solution` with plain-English *why*, behavior, and trade-offs rather than narrating the diff. Never structure `## Solution` as a file-by-file, folder-by-folder, or commit-by-commit list, and never open bullets with file paths or "Added/Updated X in Y". Include endpoints, migrations, or key symbols only when they orient the reviewer or clarify a contract, and follow `.github/pull_request_template.md`.
 
 ## Completion Checklist (Pre-Commit Verification)
 

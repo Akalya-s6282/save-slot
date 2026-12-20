@@ -3,7 +3,9 @@ import type {
   AdminCommunityRow,
   AdminUserRow,
   CollegeSettings,
+  CommunityDetailResponse,
   Department,
+  DepartmentDetailResponse,
 } from "@/types/database";
 import type {
   CreateCommunityInput,
@@ -33,6 +35,10 @@ export const adminApi = {
   // Departments
   getDepartments(): Promise<{ departments: Department[] }> {
     return apiClient.get<{ departments: Department[] }>("/api/admin/departments");
+  },
+
+  getDepartment(id: string): Promise<DepartmentDetailResponse> {
+    return apiClient.get<DepartmentDetailResponse>(`/api/admin/departments/${id}`);
   },
 
   createDepartment(
@@ -83,6 +89,10 @@ export const adminApi = {
   // Community Management
   getCommunities(): Promise<{ communities: AdminCommunityRow[] }> {
     return apiClient.get<{ communities: AdminCommunityRow[] }>("/api/admin/communities");
+  },
+
+  getCommunity(id: string): Promise<CommunityDetailResponse> {
+    return apiClient.get<CommunityDetailResponse>(`/api/admin/communities/${id}`);
   },
 
   createCommunity(data: CreateCommunityInput): Promise<{ community: AdminCommunityRow }> {

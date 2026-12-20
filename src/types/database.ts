@@ -9,6 +9,20 @@ export type UserRole =
 
 export type EventOriginType = "community" | "department" | "college";
 export type CommunityScope = "internal" | "external";
+export type StudentYear =
+  | "1st Year"
+  | "2nd Year"
+  | "3rd Year"
+  | "4th Year"
+  | "Postgraduate";
+
+export interface EventAudience {
+  departments: string[];
+  students: boolean;
+  studentYears: StudentYear[];
+  faculty: boolean;
+  staff: boolean;
+}
 
 export type EventCategory =
   | "Tech"
@@ -55,8 +69,63 @@ export interface Department {
   acting_hod_toggled_at?: string | null;
   is_active: boolean;
   created_at?: string;
+  team_count?: number;
   hod?: { id: string; full_name: string; email: string } | null;
   acting_hod?: { id: string; full_name: string; email: string } | null;
+}
+
+export interface CommunityDetailResponse {
+  success: boolean;
+  community: AdminCommunityRow;
+  members: Array<{
+    id: string;
+    user_id: string;
+    role: "lead" | "fic" | "member";
+    status: string;
+    full_name: string;
+    email: string;
+    designation: string | null;
+  }>;
+  hasMoreMembers: boolean;
+  events: DepartmentDetailEvent[];
+}
+
+export interface DepartmentDetailMember {
+  id: string;
+  user_id: string;
+  role: string;
+  full_name: string;
+  email: string;
+  user_role: string;
+  designation: string | null;
+}
+
+export interface DepartmentDetailUser {
+  id: string;
+  full_name: string;
+  email: string;
+  role: string;
+  designation: string | null;
+  is_active: boolean;
+}
+
+export interface DepartmentDetailEvent {
+  id: string;
+  title: string;
+  slug: string;
+  category: string;
+  start_time: string;
+  end_time: string;
+  location_name: string;
+  status: string;
+}
+
+export interface DepartmentDetailResponse {
+  department: Department;
+  teamMembers: DepartmentDetailMember[];
+  users: DepartmentDetailUser[];
+  hasMoreUsers: boolean;
+  events: DepartmentDetailEvent[];
 }
 
 export interface Venue {
@@ -145,8 +214,11 @@ export type TargetAudienceCohort =
   | "1st Year"
   | "2nd Year"
   | "3rd Year"
+  | "4th Year"
   | "Final Year"
   | "Postgraduate"
+  | "Faculty"
+  | "Staff"
   | "Faculty & Staff";
 
 export type TargetAudience = TargetAudienceCohort | (string & {});
@@ -234,6 +306,7 @@ export interface CampusEvent {
   description: string;
   category: EventCategory;
   target_audience?: string[];
+  audience?: EventAudience;
   tags?: string[];
   start_time: string;
   end_time: string;

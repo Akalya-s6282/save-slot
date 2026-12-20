@@ -13,16 +13,13 @@ import {
   Menu,
   X,
   GraduationCap,
-  PanelLeftClose,
-  PanelLeftOpen,
   Building2,
   UserCheck,
   BarChart2,
   Settings,
-  User,
+  KeyRound,
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
-import { useCalendar } from "@/context/calendar-context";
 import { formatDisplayName } from "@/lib/utils";
 import {
   CalendarDateControls,
@@ -43,10 +40,20 @@ function getRoleDisplayLabel(user: NonNullable<ReturnType<typeof useAuth>["user"
   return "Community Lead";
 }
 
+function getRoleShortBadge(user: NonNullable<ReturnType<typeof useAuth>["user"]>): string {
+  if (user.role === "principal") return "Principal";
+  if (user.role === "vice_principal") return "Vice Principal";
+  if (user.role === "admin") return "IT Admin";
+  if (user.isActingHod) return "Acting HOD";
+  if (user.role === "hod" || user.isHod) return "HOD";
+  if (user.role === "fic" || user.isFic) return "FIC";
+  if (user.role === "staff") return "Staff";
+  return "Lead";
+}
+
 export function Navbar() {
   const pathname = usePathname();
   const { user, loading, logout, isLoggingOut } = useAuth();
-  const calendar = useCalendar();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -134,6 +141,10 @@ export function Navbar() {
     return null;
   }
 
+  if (pathname === "/login") {
+    return null;
+  }
+
   const handleLogout = async () => {
     setMobileMenuOpen(false);
     setUserMenuOpen(false);
@@ -148,25 +159,8 @@ export function Navbar() {
       </h1>
 
       <div className="w-full px-3 sm:px-6 h-full relative flex items-center justify-between gap-2 sm:gap-4">
-        {/* Left: Sidebar Toggle + Brand + Date Controls if on Calendar Home */}
+        {/* Left: Brand + Date Controls if on Calendar Home */}
         <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink">
-          {/* Desktop Sidebar Toggle Button (Only on Calendar Home) */}
-          {isCalendarHome && calendar && (
-            <button
-              type="button"
-              onClick={calendar.toggleSidebar}
-              title={calendar.isSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-              aria-label={calendar.isSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-              className="hidden lg:flex items-center justify-center w-8 h-8 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer active:scale-95 shrink-0"
-            >
-              {calendar.isSidebarOpen ? (
-                <PanelLeftClose className="w-4 h-4" />
-              ) : (
-                <PanelLeftOpen className="w-4 h-4" />
-              )}
-            </button>
-          )}
-
           {/* Brand & Campus Badge */}
           <Link href="/" className="flex items-center gap-2.5 group shrink-0">
             <div className="relative w-8 h-8 rounded-xl overflow-hidden shrink-0 shadow-2xs ring-1 ring-zinc-900/10 transition-transform group-hover:scale-105 bg-white">
@@ -342,123 +336,43 @@ export function Navbar() {
                 <div
                   role="menu"
                   aria-label="User menu"
-                  className="absolute right-0 top-full mt-2 w-60 rounded-2xl border border-zinc-200/80 bg-white shadow-lg p-1.5 z-50"
+                  className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-zinc-200/80 bg-white shadow-lg p-1.5 z-50"
                 >
-                  <div className="px-3 py-2 flex items-center justify-between gap-2 rounded-xl bg-zinc-50/80 mb-1">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <User className="w-4 h-4 text-zinc-500 shrink-0" aria-hidden="true" />
-                      <div className="min-w-0">
-                        <div className="text-[13px] font-semibold text-zinc-900 truncate leading-tight">
-                          {formatDisplayName(user.fullName)}
-                        </div>
-                        <div className="text-[11px] text-zinc-500 truncate leading-tight mt-0.5">
-                          {user.email}
-                        </div>
+                  <div className="px-3 py-2.5 flex items-start justify-between gap-2.5 border-b border-zinc-100 mb-1">
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-semibold text-zinc-900 truncate leading-tight">
+                        {formatDisplayName(user.fullName)}
+                      </div>
+                      <div className="text-[11px] text-zinc-500 truncate leading-tight mt-0.5">
+                        {user.email}
                       </div>
                     </div>
-                    <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/70">
-                      {getRoleDisplayLabel(user).split(" ")[0]}
+                    <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/70 whitespace-nowrap">
+                      {getRoleShortBadge(user)}
                     </span>
                   </div>
-
-                  <Link
-                    href="/"
-                    role="menuitem"
-                    onClick={() => setUserMenuOpen(false)}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-                  >
-                    <CalendarIcon className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
-                    <span>Calendar</span>
-                  </Link>
-
-                  {user.isAdmin && (
-                    <Link
-                      href="/admin"
-                      role="menuitem"
-                      onClick={() => setUserMenuOpen(false)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-                    >
-                      <Shield className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
-                      <span>Admin Console</span>
-                    </Link>
-                  )}
-
-                  {(user.isPrincipal || user.isVicePrincipal) && (
-                    <Link
-                      href="/principal"
-                      role="menuitem"
-                      onClick={() => setUserMenuOpen(false)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-                    >
-                      <GraduationCap className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
-                      <span>{user.role === "vice_principal" ? "Vice Principal Desk" : "Principal Desk"}</span>
-                    </Link>
-                  )}
-
-                  {(user.isHod || user.isActingHod) && (
-                    <Link
-                      href="/hod"
-                      role="menuitem"
-                      onClick={() => setUserMenuOpen(false)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-                    >
-                      <Building2 className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
-                      <span>HOD Desk</span>
-                    </Link>
-                  )}
-
-                  {user.isFic && (
-                    <Link
-                      href="/fic"
-                      role="menuitem"
-                      onClick={() => setUserMenuOpen(false)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-                    >
-                      <UserCheck className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
-                      <span>FIC Desk</span>
-                    </Link>
-                  )}
-
-                  {(user.isLead || user.isStaff) && (
-                    <Link
-                      href="/lead"
-                      role="menuitem"
-                      onClick={() => setUserMenuOpen(false)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-                    >
-                      <LayoutGrid className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
-                      <span>{user.isLead ? "Lead Workspace" : "Workspace"}</span>
-                    </Link>
-                  )}
-
-                  {(user.isPrincipal ||
-                    user.isVicePrincipal ||
-                    user.isAdmin ||
-                    user.isHod ||
-                    user.isActingHod ||
-                    user.isFic) && (
-                    <Link
-                      href="/reports/summary"
-                      role="menuitem"
-                      onClick={() => setUserMenuOpen(false)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-                    >
-                      <BarChart2 className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
-                      <span>Reports</span>
-                    </Link>
-                  )}
 
                   {user.isAdmin && (
                     <Link
                       href="/admin?tab=settings"
                       role="menuitem"
                       onClick={() => setUserMenuOpen(false)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-700 hover:text-zinc-900 hover:bg-zinc-100/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
                     >
-                      <Settings className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
-                      <span>Settings</span>
+                      <Settings className="w-4 h-4 text-zinc-500 shrink-0" aria-hidden="true" />
+                      <span>College Settings</span>
                     </Link>
                   )}
+
+                  <Link
+                    href="/forgot-password"
+                    role="menuitem"
+                    onClick={() => setUserMenuOpen(false)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-700 hover:text-zinc-900 hover:bg-zinc-100/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                  >
+                    <KeyRound className="w-4 h-4 text-zinc-500 shrink-0" aria-hidden="true" />
+                    <span>Reset Password</span>
+                  </Link>
 
                   <div className="my-1 border-t border-zinc-100" />
 
@@ -467,9 +381,9 @@ export function Navbar() {
                     role="menuitem"
                     onClick={handleLogout}
                     disabled={isLoggingOut}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors cursor-pointer disabled:opacity-50 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-700 hover:text-rose-600 hover:bg-rose-50/70 transition-colors cursor-pointer disabled:opacity-50 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
                   >
-                    <LogOut className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
+                    <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>{isLoggingOut ? "Signing out…" : "Sign out"}</span>
                   </button>
                 </div>

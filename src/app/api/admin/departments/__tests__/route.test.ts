@@ -11,11 +11,14 @@ const {
   mockSelectFrom,
   mockSelectLeftJoin,
   mockSelectOrderBy,
+  mockSelectGroupBy,
   mockInsert,
   mockInsertValues,
   mockInsertReturning,
 } = vi.hoisted(() => {
   const mockSelectOrderBy = vi.fn();
+  const mockSelectGroupBy = vi.fn().mockResolvedValue([]);
+  const mockSelectWhere = vi.fn(() => ({ groupBy: mockSelectGroupBy }));
   const mockSelectLeftJoin = vi.fn();
   const mockSelectFrom = vi.fn();
   const mockSelect = vi.fn();
@@ -28,7 +31,7 @@ const {
     leftJoin: mockSelectLeftJoin,
     orderBy: mockSelectOrderBy,
   });
-  mockSelectFrom.mockReturnValue({ leftJoin: mockSelectLeftJoin });
+  mockSelectFrom.mockReturnValue({ leftJoin: mockSelectLeftJoin, where: mockSelectWhere });
   mockSelect.mockReturnValue({ from: mockSelectFrom });
 
   mockInsertValues.mockReturnValue({ returning: mockInsertReturning });
@@ -39,6 +42,7 @@ const {
     mockSelectFrom,
     mockSelectLeftJoin,
     mockSelectOrderBy,
+    mockSelectGroupBy,
     mockInsert,
     mockInsertValues,
     mockInsertReturning,
@@ -46,9 +50,16 @@ const {
 });
 
 vi.mock("@/lib/db", () => {
-  const mockDbClient = {
+  const mockDbClient: {
+    select: typeof mockSelect;
+    insert: typeof mockInsert;
+    update: ReturnType<typeof vi.fn>;
+    transaction: (op: (tx: typeof mockDbClient) => Promise<unknown>) => Promise<unknown>;
+  } = {
     select: mockSelect,
     insert: mockInsert,
+    update: vi.fn(),
+    transaction: (op) => op(mockDbClient),
   };
   return {
     db: mockDbClient,
@@ -86,7 +97,11 @@ describe("Admin Departments API (/api/admin/departments)", () => {
       leftJoin: mockSelectLeftJoin,
       orderBy: mockSelectOrderBy,
     });
-    mockSelectFrom.mockReturnValue({ leftJoin: mockSelectLeftJoin });
+    mockSelectGroupBy.mockResolvedValue([]);
+    mockSelectFrom.mockReturnValue({
+      leftJoin: mockSelectLeftJoin,
+      where: vi.fn(() => ({ groupBy: mockSelectGroupBy })),
+    });
     mockSelect.mockReturnValue({ from: mockSelectFrom });
     mockInsertValues.mockReturnValue({ returning: mockInsertReturning });
     mockInsert.mockReturnValue({ values: mockInsertValues });
@@ -117,11 +132,16 @@ describe("Admin Departments API (/api/admin/departments)", () => {
       },
     ]);
 
+    mockSelectGroupBy.mockResolvedValueOnce([
+      { departmentId: "dept-cse", count: 3 },
+    ]);
+
     const res = await GET();
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.departments).toHaveLength(1);
     expect(data.departments[0].code).toBe("CSE");
+    expect(data.departments[0].team_count).toBe(3);
     expect(data.departments[0].is_acting_hod_active).toBe(true);
     expect(data.departments[0].acting_hod?.full_name).toBe("Prof. Arun Kumar");
   });

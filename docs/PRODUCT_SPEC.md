@@ -2,7 +2,7 @@
 
 **Product:** SaveSlot — College Event Scheduling, Approval & NAAC/NBA Reporting  
 **College:** Albertian Institute of Science & Technology (AISAT) *(Dedicated Single-College Host & DB)*  
-**Version:** `1.0.0` *(Full-System Spec — Rebuilt from the `v0.3.0` POC)*  
+**Version:** `1.1.0` *(Full-System Spec — Rebuilt from the `v0.3.0` POC)*  
 **Academic Year:** July 1 – June 30  
 
 ---
@@ -40,7 +40,7 @@ Students browse the public notice board and verify QR codes **without logging in
 | **`principal`** / **`vice_principal`** | Executive Leadership | Give final approval (or reject) for Community, Dept, and Joint events; create and auto-publish College events; assign a Staff coordinator to close out College events; override the 7-day rule or bump conflicting events; create Communities; view/print all reports; emergency Acting HOD toggle. | Either Principal or VP can act—whichever reviews it first completes the executive step. Exempt from overdue report blocks. |
 | **`hod`** *(+ Acting HOD)* | Department Head | Stage 2 approval/rejection for Department and Joint events; quick-verify post-event reports; toggle **Acting HOD** mode on/off themselves when going on leave; print Department reports. | Scoped to their own Department. |
 | **`fic`** | Faculty-in-Charge | Stage 2 approval/rejection for assigned Community and Joint events; quick-verify post-event reports; print assigned Community reports. One FIC can oversee multiple communities, and a community can have multiple FICs. | Scoped to assigned Communities. *(Note: a Staff faculty member can also hold FIC or Acting HOD duties without needing a second account.)* |
-| **`staff`** | Department Faculty | Propose Department or Joint events; edit or delete rejected proposals; submit post-event NAAC/NBA closure reports and funds used (including assigned College events). | Blocked from proposing new events if any past event has an unsubmitted closure report. |
+| **`staff`** | Department Faculty | View department events in `/lead` (read-only). When added to `department_members` as **`coordinator`** (or holding HOD/Acting HOD duties), can propose, edit, submit, cancel, and withdraw department events and file closure reports. If assigned as `coordinatorId` on an event (e.g., a College event), can view and file its closure report. | Non-coordinator `staff` cannot modify department events (even ones they previously created). Coordinators are blocked from proposing new events if they have an actionable overdue closure report. |
 | **`lead`** | Community Lead or Dept Student Coordinator | Propose events for their Community or Department (including Joint events); see soft-reserved slots; edit/delete rejected proposals; submit post-event reports. | Blocked from proposing new events if any past event has an unsubmitted closure report. |
 | **Public** | Students & Visitors | Browse `/` (Month, Week, Board), filter by Origin/Dept/Community/Category, export `.ics` or Google Calendar, verify printed sheets at `/verify/[code]`. | No login needed; cannot see drafts, soft holds, or financial/rejection details. |
 
@@ -89,6 +89,7 @@ Students browse the public notice board and verify QR codes **without logging in
 ### Phase 1 — Before the Event (Proposal)
 
 - Event basics: Title, Description, Origin, Primary Host + Co-hosts, Category, Target Audience, Venue & Time, Cover Poster, Registration URL.
+- **Target Audience Dimensions:** Audience scope can cover the whole campus or selected active departments. Students can be targeted across all years or selected year cohorts; Faculty and Staff are separate selectable groups. Department scope applies to every selected group. Audience clashes are reported only when event times overlap and the selected people intersect.
 - **Planned Mentors / Resource Persons:** Name, Role/Designation, Organization/Company, and whether they are `Internal` or `External`.
 - **Estimated Budget:** Planned amount (INR) and Funding Source (`College Fund`, `Department Fund`, `Sponsor / External`, `Self-Funded`, `No Cost`).
 

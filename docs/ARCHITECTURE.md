@@ -27,15 +27,16 @@ Each college runs its own **independent application host and dedicated PostgreSQ
                                        │
 ┌──────────────────────────────────────▼───────────────────────────────────────┐
 │                          DATA ACCESS LAYER (src/db/)                         │
-│  - Drizzle Schema & Relations (src/db/schema/) + Shared Queries (db/queries/)│
+│  - Drizzle Schema & Relations (src/db/schema/) + Adapters (src/db/adapters.ts)│
 │  - Resilient pg.Pool + db.transaction / SELECT ... FOR UPDATE (src/lib/db.ts)│
 └──────────────────────────────────────┬───────────────────────────────────────┘
                                        │
 ┌──────────────────────────────────────▼───────────────────────────────────────┐
 │                      DEDICATED COLLEGE DATABASE (PostgreSQL)                 │
-│  college_settings, departments, communities, community_members, users,       │
-│  venues, events, event_stage2_approvals, event_approvals, event_mentors,     │
-│  event_reports, event_reference_counters, notifications, auth_rate_limits    │
+│  college_settings, departments, department_members, communities,               │
+│  community_members, users, venues, events, event_stage2_approvals,           │
+│  event_approvals, event_mentors, event_reports, event_reference_counters,    │
+│  notifications, auth_rate_limits                                             │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -57,6 +58,9 @@ CREATE TABLE college_settings (
     logo_url TEXT,
     academic_year_start_month INT NOT NULL DEFAULT 7, -- July 1 - June 30
     timezone VARCHAR(50) NOT NULL DEFAULT 'Asia/Kolkata',
+    allow_sundays BOOLEAN NOT NULL DEFAULT false,
+    campus_open_time VARCHAR(5) DEFAULT '08:00',
+    campus_close_time VARCHAR(5) DEFAULT '18:00',
     updated_at TIMESTAMPTZ DEFAULT now()
 );
 
@@ -172,7 +176,8 @@ CREATE TABLE events (
     slug VARCHAR(255) NOT NULL,
     description TEXT NOT NULL,
     category VARCHAR(50) NOT NULL,
-    target_audience TEXT[] NOT NULL DEFAULT ARRAY['All Students'],
+    target_audience TEXT[] NOT NULL DEFAULT ARRAY['All Students'], -- Readable audience labels
+    audience JSONB NOT NULL DEFAULT '{"departments":[],"students":true,"studentYears":[],"faculty":false,"staff":false}',
     tags TEXT[] DEFAULT ARRAY[]::TEXT[],
     start_time TIMESTAMPTZ NOT NULL,
     end_time TIMESTAMPTZ NOT NULL,
@@ -349,6 +354,6 @@ src/
 1. **Zero Admin Approval Authority:** API handlers under `/api/admin/*` never mutate event approval state; Admin manages settings, org units, venues, and accounts only.
 2. **Effective Role Resolution (Multi-Duty Faculty):** Authorization resolves permissions from both `users.role` and assignment tables (`departments`, `community_members`), so faculty assigned as `fic` or active `acting_hod` need only one account.
 3. **Atomic Reference Numbering:** Inside the P/VP final approval transaction, the counter increments via `INSERT INTO event_reference_counters ... ON CONFLICT DO UPDATE SET last_seq = event_reference_counters.last_seq + 1 RETURNING last_seq`, guaranteeing unique, gap-free `AISAT/2026-27/CSE/014` codes.
-4. **Immediate Overdue Submission Gate:** `POST /api/workspace/events` (and `submit`) checks whether the user (`lead` or `staff`) created or coordinates any `published` event whose `end_time < now()` without an `event_reports` row. If found, returns `403 Forbidden`.
+4. **Immediate Overdue Submission Gate:** `POST /api/workspace/events` (and `submit`) checks whether the user (`lead` or `staff`) created or coordinates any `published` event whose `end_time < now()` without an `event_reports` row that they are still authorized to submit (`canSubmitClosureReport`). If found, returns `403 Forbidden`.
 5. **Distributed Auth Rate Limiting:** Keeps `auth_rate_limits` (5 failed logins in 15 min $\rightarrow$ 5-minute lockout).
 6. **Dedicated Single-Tenant Isolation:** Each college runs its own host and database (`college_settings`), removing `campus_id` joins and lookup overhead across all queries and RLS rules.

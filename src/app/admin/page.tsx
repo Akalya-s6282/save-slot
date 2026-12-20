@@ -1,16 +1,19 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { CheckCircle2, AlertCircle, X } from "lucide-react";
-import type { Department } from "@/types/database";
+import type { AdminUserRow, CampusEvent, Department, UserRole } from "@/types/database";
 import { AdminSidebar } from "@/features/admin/components/admin-sidebar";
 import { AdminEventsView } from "@/features/admin/components/admin-events-view";
+import { AdminOverviewView } from "@/features/admin/components/admin-overview-view";
 import { useAdminDashboard } from "@/features/admin/hooks/use-admin-dashboard";
 
-const EventDetailModal = dynamic(
-  () => import("@/features/events/components/event-detail-modal").then((m) => m.EventDetailModal),
-  { ssr: false }
+const InternalEventDetailView = dynamic(
+  () =>
+    import("@/features/events/components/internal-event-detail-view").then(
+      (m) => m.InternalEventDetailView
+    )
 );
 const DepartmentTeamModal = dynamic(
   () => import("@/components/department-team-modal").then((m) => m.DepartmentTeamModal),
@@ -19,8 +22,20 @@ const DepartmentTeamModal = dynamic(
 const AdminDepartmentsView = dynamic(
   () => import("@/features/admin/components/admin-departments-view").then((m) => m.AdminDepartmentsView)
 );
+const AdminDepartmentDetailPanel = dynamic(
+  () =>
+    import("@/features/admin/components/admin-department-detail-view").then(
+      (m) => m.AdminDepartmentDetailPanel
+    )
+);
 const AdminCommunitiesView = dynamic(
   () => import("@/features/admin/components/admin-communities-view").then((m) => m.AdminCommunitiesView)
+);
+const AdminCommunityDetailPanel = dynamic(
+  () =>
+    import("@/features/admin/components/admin-community-detail-view").then(
+      (m) => m.AdminCommunityDetailPanel
+    )
 );
 const AdminUsersView = dynamic(
   () => import("@/features/admin/components/admin-users-view").then((m) => m.AdminUsersView)
@@ -31,19 +46,12 @@ const AdminVenuesView = dynamic(
 const AdminSettingsView = dynamic(
   () => import("@/features/admin/components/admin-settings-view").then((m) => m.AdminSettingsView)
 );
-const AdminArchiveView = dynamic(
-  () => import("@/features/admin/components/admin-archive-view").then((m) => m.AdminArchiveView)
-);
 const AdminDepartmentModal = dynamic(
   () => import("@/features/admin/components/admin-department-modal").then((m) => m.AdminDepartmentModal),
   { ssr: false }
 );
 const AdminAddCommunityModal = dynamic(
   () => import("@/features/admin/components/admin-add-community-modal").then((m) => m.AdminAddCommunityModal),
-  { ssr: false }
-);
-const AdminEditCommunityModal = dynamic(
-  () => import("@/features/admin/components/admin-edit-community-modal").then((m) => m.AdminEditCommunityModal),
   { ssr: false }
 );
 const AdminAddUserModal = dynamic(
@@ -69,10 +77,34 @@ const AdminConfirmDeleteModal = dynamic(
 
 function AdminConsoleContent() {
   const [teamDepartment, setTeamDepartment] = useState<Department | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<CampusEvent | null>(null);
+  const [detailRefreshTrigger, setDetailRefreshTrigger] = useState(0);
+  const quickProvisionSessionRef = useRef(0);
+  const [quickProvision, setQuickProvision] = useState<{
+    sessionId: number;
+    defaultRole: UserRole;
+    defaultDepartmentId?: string;
+    onCreated: (user: AdminUserRow) => void;
+  } | null>(null);
+
+  const openQuickProvision = (options: {
+    defaultRole: UserRole;
+    defaultDepartmentId?: string;
+    onCreated: (user: AdminUserRow) => void;
+  }) => {
+    const sessionId = ++quickProvisionSessionRef.current;
+    setQuickProvision({ ...options, sessionId });
+  };
 
   const {
     activeTab,
+    initialEventsScope,
+    initialEventsStatusFilter,
+    selectedDepartmentId,
+    selectedCommunityId,
     handleTabChange,
+    handleSelectDepartment,
+    handleSelectCommunity,
     allEvents,
     users,
     venues,
@@ -97,18 +129,15 @@ function AdminConsoleContent() {
     setEditingVenue,
     showAddCommunityModal,
     setShowAddCommunityModal,
-    editingCommunity,
-    setEditingCommunity,
     showDepartmentModal,
     setShowDepartmentModal,
     editingDepartment,
     setEditingDepartment,
     deleteTarget,
     setDeleteTarget,
-    previewEvent,
-    setPreviewEvent,
     publishedCount,
     archivedCount,
+    nowTimestamp,
     eligibleUsers,
     loadData,
     handleSaveSettings,
@@ -119,7 +148,6 @@ function AdminConsoleContent() {
     handleCreateUser,
     handleUpdateUser,
     handleCreateCommunity,
-    handleUpdateCommunity,
     handleCreateVenue,
     handleUpdateVenue,
     handleToggleVenueActive,
@@ -131,6 +159,10 @@ function AdminConsoleContent() {
     handleConfirmDelete,
     user,
   } = useAdminDashboard();
+
+  useEffect(() => {
+    setDetailRefreshTrigger((n) => n + 1);
+  }, [departments, communities]);
 
   if (authLoading || isLoading) {
     return (
@@ -146,7 +178,7 @@ function AdminConsoleContent() {
   }
 
   return (
-    <div className="flex-1 bg-zinc-50/50 flex flex-col min-h-0">
+    <div className="flex-1 lg:flex-none bg-white flex flex-col min-h-0 lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden">
       {/* Full-bleed Sidebar + Workspace Surface */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0">
         <AdminSidebar
@@ -157,12 +189,9 @@ function AdminConsoleContent() {
           usersCount={users.length}
           venuesCount={venues.length}
           publishedCount={publishedCount}
-          archivedCount={archivedCount}
-          currentUserName={user?.fullName || "Campus Admin"}
-          currentUserEmail={user?.email}
         />
 
-        <div className="flex-1 flex flex-col min-w-0">
+        <div className="flex-1 flex flex-col min-w-0 min-h-0">
           {/* Inline Notice Banner */}
           {notice && (
             <div className="px-4 sm:px-5 pt-3">
@@ -195,31 +224,81 @@ function AdminConsoleContent() {
             </div>
           )}
 
-          {activeTab === "departments" && (
-            <AdminDepartmentsView
+          {activeTab === "overview" && (
+            <AdminOverviewView
               departments={departments}
+              communities={communities}
+              users={users}
+              venues={venues}
+              allEvents={allEvents}
+              publishedCount={publishedCount}
+              archivedCount={archivedCount}
+              settings={settings}
+              onNavigateTab={handleTabChange}
+              onSelectDepartment={handleSelectDepartment}
+              onSelectCommunity={handleSelectCommunity}
               onAddDepartmentClick={handleOpenCreateDepartment}
-              onEditDepartmentClick={handleOpenEditDepartment}
-              onManageTeamClick={setTeamDepartment}
-              onToggleActingHod={handleToggleActingHod}
-              onDeleteDepartmentClick={requestDeleteDepartment}
+              onAddCommunityClick={() => setShowAddCommunityModal(true)}
+              onAddUserClick={() => setShowAddUserModal(true)}
+              onAddVenueClick={() => setShowAddVenueModal(true)}
               onRefresh={() => loadData(true)}
               isRefreshing={isRefreshing}
-              actionInProgress={actionInProgress}
             />
           )}
 
-          {activeTab === "communities" && (
-            <AdminCommunitiesView
-              communities={communities}
-              onAddCommunityClick={() => setShowAddCommunityModal(true)}
-              onEditCommunityClick={setEditingCommunity}
-              onDeleteCommunityClick={requestDeleteCommunity}
-              onRefresh={() => loadData(true)}
-              isRefreshing={isRefreshing}
-              actionInProgress={actionInProgress}
-            />
-          )}
+          {activeTab === "departments" &&
+            (selectedDepartmentId ? (
+              <AdminDepartmentDetailPanel
+                departmentId={selectedDepartmentId}
+                eligibleUsers={eligibleUsers}
+                refreshTrigger={detailRefreshTrigger}
+                actionInProgress={actionInProgress}
+                onBack={() => handleSelectDepartment(null)}
+                onEditDepartmentClick={handleOpenEditDepartment}
+                onManageTeamClick={setTeamDepartment}
+                onToggleActingHod={handleToggleActingHod}
+                onDeleteDepartmentClick={requestDeleteDepartment}
+                onDepartmentUpdated={() => loadData(true)}
+                onNotice={setNotice}
+              />
+            ) : (
+              <AdminDepartmentsView
+                departments={departments}
+                onAddDepartmentClick={handleOpenCreateDepartment}
+                onSelectDepartment={handleSelectDepartment}
+                onEditDepartmentClick={handleOpenEditDepartment}
+                onManageTeamClick={setTeamDepartment}
+                onToggleActingHod={handleToggleActingHod}
+                onDeleteDepartmentClick={requestDeleteDepartment}
+                onRefresh={() => loadData(true)}
+                isRefreshing={isRefreshing}
+                actionInProgress={actionInProgress}
+              />
+            ))}
+
+          {activeTab === "communities" &&
+            (selectedCommunityId ? (
+              <AdminCommunityDetailPanel
+                communityId={selectedCommunityId}
+                eligibleUsers={eligibleUsers}
+                refreshTrigger={detailRefreshTrigger}
+                actionInProgress={actionInProgress}
+                onBack={() => handleSelectCommunity(null)}
+                onDeleteCommunityClick={requestDeleteCommunity}
+                onCommunityUpdated={() => loadData(true)}
+                onNotice={setNotice}
+              />
+            ) : (
+              <AdminCommunitiesView
+                communities={communities}
+                onAddCommunityClick={() => setShowAddCommunityModal(true)}
+                onSelectCommunity={handleSelectCommunity}
+                onDeleteCommunityClick={requestDeleteCommunity}
+                onRefresh={() => loadData(true)}
+                isRefreshing={isRefreshing}
+                actionInProgress={actionInProgress}
+              />
+            ))}
 
           {activeTab === "users" && (
             <AdminUsersView
@@ -255,28 +334,29 @@ function AdminConsoleContent() {
             />
           )}
 
-          {activeTab === "all-events" && (
-            <AdminEventsView
-              allEvents={allEvents}
-              onDeleteEvent={requestDeleteEvent}
-              onPreviewEvent={setPreviewEvent}
-              onNavigateToArchive={() => handleTabChange("archive")}
-              onRefresh={() => loadData(true)}
-              isRefreshing={isRefreshing}
-              actionInProgress={actionInProgress}
-            />
-          )}
-
-          {activeTab === "archive" && (
-            <AdminArchiveView
-              events={allEvents}
-              onDeleteEvent={requestDeleteEvent}
-              onPreviewEvent={setPreviewEvent}
-              onRefresh={() => loadData(true)}
-              isRefreshing={isRefreshing}
-              actionInProgress={actionInProgress}
-            />
-          )}
+          {activeTab === "all-events" &&
+            (selectedEvent ? (
+              <InternalEventDetailView
+                event={selectedEvent}
+                coordinator={null}
+                backHref="/admin?tab=all-events"
+                backLabel="Master Calendar"
+                onBack={() => setSelectedEvent(null)}
+                embedded
+              />
+            ) : (
+              <AdminEventsView
+                allEvents={allEvents}
+                onDeleteEvent={requestDeleteEvent}
+                onPreviewEvent={setSelectedEvent}
+                initialScope={initialEventsScope}
+                initialStatusFilter={initialEventsStatusFilter}
+                nowTimestamp={nowTimestamp}
+                onRefresh={() => loadData(true)}
+                isRefreshing={isRefreshing}
+                actionInProgress={actionInProgress}
+              />
+            ))}
         </div>
       </div>
 
@@ -290,6 +370,7 @@ function AdminConsoleContent() {
         onSubmit={handleSaveDepartment}
         department={editingDepartment}
         users={eligibleUsers}
+        onQuickProvisionUser={openQuickProvision}
         isSubmitting={isSubmittingModal}
       />
 
@@ -297,7 +378,11 @@ function AdminConsoleContent() {
         isOpen={Boolean(teamDepartment)}
         onClose={() => setTeamDepartment(null)}
         department={teamDepartment}
-        onTeamChanged={(msg) => setNotice({ message: msg, type: "success" })}
+        onTeamChanged={(msg) => {
+          setNotice({ message: msg, type: "success" });
+          setDetailRefreshTrigger((n) => n + 1);
+          loadData(true);
+        }}
       />
 
       <AdminAddCommunityModal
@@ -305,24 +390,36 @@ function AdminConsoleContent() {
         onClose={() => setShowAddCommunityModal(false)}
         onSubmit={handleCreateCommunity}
         eligibleUsers={eligibleUsers}
-        isSubmitting={isSubmittingModal}
-      />
-
-      <AdminEditCommunityModal
-        isOpen={Boolean(editingCommunity)}
-        onClose={() => setEditingCommunity(null)}
-        onSubmit={handleUpdateCommunity}
-        community={editingCommunity}
-        eligibleUsers={eligibleUsers}
+        onQuickProvisionUser={openQuickProvision}
         isSubmitting={isSubmittingModal}
       />
 
       <AdminAddUserModal
-        isOpen={showAddUserModal}
-        onClose={() => setShowAddUserModal(false)}
-        onSubmit={handleCreateUser}
+        isOpen={showAddUserModal || Boolean(quickProvision)}
+        onClose={() => {
+          quickProvisionSessionRef.current += 1;
+          setShowAddUserModal(false);
+          setQuickProvision(null);
+        }}
+        onSubmit={async (data) => {
+          const activeSessionId = quickProvision?.sessionId;
+          const onCreatedCallback = quickProvision?.onCreated;
+          const created = await handleCreateUser(data);
+          if (
+            activeSessionId !== undefined &&
+            onCreatedCallback &&
+            activeSessionId === quickProvisionSessionRef.current
+          ) {
+            onCreatedCallback(created);
+            setQuickProvision((prev) =>
+              prev?.sessionId === activeSessionId ? null : prev
+            );
+          }
+        }}
         communities={communities}
         departments={departments}
+        defaultRole={quickProvision?.defaultRole}
+        defaultDepartmentId={quickProvision?.defaultDepartmentId}
         isSubmitting={isSubmittingModal}
       />
 
@@ -355,11 +452,25 @@ function AdminConsoleContent() {
         isOpen={Boolean(deleteTarget)}
         target={deleteTarget}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={handleConfirmDelete}
+        onConfirm={async () => {
+          const deletedDeptId =
+            deleteTarget?.type === "department" ? deleteTarget.id : null;
+          const deletedCommunityId =
+            deleteTarget?.type === "community" ? deleteTarget.id : null;
+          const deleted = await handleConfirmDelete();
+          if (deleted && deletedDeptId && deletedDeptId === selectedDepartmentId) {
+            handleSelectDepartment(null);
+          }
+          if (
+            deleted &&
+            deletedCommunityId &&
+            deletedCommunityId === selectedCommunityId
+          ) {
+            handleSelectCommunity(null);
+          }
+        }}
         isDeleting={Boolean(actionInProgress && deleteTarget?.id === actionInProgress)}
       />
-
-      <EventDetailModal event={previewEvent} onClose={() => setPreviewEvent(null)} />
     </div>
   );
 }

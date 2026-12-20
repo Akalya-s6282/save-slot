@@ -5,16 +5,20 @@ import { withDbRetry } from "@/lib/db";
 import { eventMentors, eventStage2Approvals, events } from "@/db/schema";
 import { formatCampusEvent } from "@/db/adapters";
 import { WorkspaceEventSchema } from "@/lib/validations";
-import { validateTargetAudienceAgainstDb } from "@/lib/validations/validate-audience";
+import { validateAudienceDepartments } from "@/lib/validations/validate-audience";
 import { safeRevalidatePath } from "@/lib/revalidate";
+import {
+  formatAudienceLabels,
+  resolveEventAudience,
+} from "@/lib/conflicts/audience";
 import { assertVenueSlotAvailableForTx } from "@/server/conflicts";
 import {
   buildStage2Entities,
   submitOrResubmitProposalToStage2Tx,
 } from "@/server/workflows";
 import {
-  canAccessWorkspaceEvent,
   canManageHostOrigin,
+  canManageWorkspaceEvent,
   hasWorkspaceAccess,
   validateSubmissionPreconditions,
   verifyHostEntitiesExist,
@@ -66,6 +70,10 @@ export async function PUT(
     }
 
     const data = parsed.data;
+    const audience = resolveEventAudience({
+      audience: data.audience,
+      targetAudience: data.targetAudience,
+    });
     const primaryCommunityId =
       data.originType === "community" ? data.communityId! : null;
     const primaryDepartmentId =
@@ -112,7 +120,7 @@ export async function PUT(
         ? { entityType: "community" as const, id: primaryCommunityId! }
         : { entityType: "department" as const, id: primaryDepartmentId! };
 
-    const audienceCheck = await validateTargetAudienceAgainstDb(data.targetAudience);
+    const audienceCheck = await validateAudienceDepartments(audience.departments);
     if (!audienceCheck.valid) {
       return NextResponse.json(
         {
@@ -134,7 +142,7 @@ export async function PUT(
         if (!existing) {
           return { ok: false as const, status: 404, error: "Event not found." };
         }
-        if (!canAccessWorkspaceEvent(session, existing)) {
+        if (!canManageWorkspaceEvent(session, existing)) {
           return {
             ok: false as const,
             status: 403,
@@ -201,7 +209,8 @@ export async function PUT(
             title: data.title.trim(),
             description: data.description.trim(),
             category: data.category,
-            targetAudience: data.targetAudience,
+            audience,
+            targetAudience: formatAudienceLabels(audience),
             startTime: startDate,
             endTime: endDate,
             locationName: slotCheck.venueName,
@@ -336,7 +345,7 @@ export async function DELETE(
     if (!existing) {
       return NextResponse.json({ error: "Event not found" }, { status: 404 });
     }
-    if (!canAccessWorkspaceEvent(session, existing)) {
+    if (!canManageWorkspaceEvent(session, existing)) {
       return NextResponse.json(
         {
           error: "Forbidden: You are not authorized to withdraw this proposal.",

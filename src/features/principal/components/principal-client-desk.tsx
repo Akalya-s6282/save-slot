@@ -8,10 +8,10 @@ import {
   Community,
   ConflictCheckResult,
   Department,
-  TargetAudience,
   UserProfile,
   Venue,
 } from "@/types/database";
+import { legacyAudienceToSelection } from "@/lib/conflicts/audience";
 import {
   PrincipalNavSidebar,
   PrincipalDeskTab,
@@ -21,9 +21,11 @@ import { DEFAULT_REJECTION_PRESETS } from "./principal-rejection-modal";
 import { NotificationBanner, type NotificationType } from "@/components/ui/notification-banner";
 import { Modal } from "@/components/ui/modal";
 
-const EventDetailModal = dynamic(
-  () => import("@/features/events/components/event-detail-modal").then((m) => m.EventDetailModal),
-  { ssr: false }
+const InternalEventDetailView = dynamic(
+  () =>
+    import("@/features/events/components/internal-event-detail-view").then(
+      (m) => m.InternalEventDetailView
+    )
 );
 const PrincipalScheduleView = dynamic(
   () => import("./principal-schedule-view").then((m) => m.PrincipalScheduleView)
@@ -103,10 +105,12 @@ function PrincipalClientDeskInner({
   const tabParam = searchParams.get("tab");
   const resolvedTab = tabParam === "governance" ? "departments" : tabParam;
   const activeTab: PrincipalDeskTab = isValidPrincipalTab(resolvedTab) ? resolvedTab : "inbox";
+  const detailEventId = searchParams.get("event");
 
   const handleTabChange = useCallback(
     (tab: PrincipalDeskTab) => {
       const params = new URLSearchParams(searchParams.toString());
+      params.delete("event");
       if (tab === "inbox") {
         params.delete("tab");
       } else {
@@ -118,6 +122,22 @@ function PrincipalClientDeskInner({
     },
     [router, searchParams]
   );
+
+  const handleOpenEventDetail = useCallback(
+    (ev: CampusEvent) => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("event", ev.id);
+      router.push(`/principal?${params.toString()}`, { scroll: false });
+    },
+    [router, searchParams]
+  );
+
+  const handleCloseEventDetail = useCallback(() => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("event");
+    const qs = params.toString();
+    router.replace(qs ? `/principal?${qs}` : "/principal", { scroll: false });
+  }, [router, searchParams]);
 
   const [events, setEvents] = useState<CampusEvent[]>(initialEvents);
   const [departments, setDepartments] = useState<Department[]>(initialDepartments);
@@ -158,8 +178,7 @@ function PrincipalClientDeskInner({
   const [activeConflictResult, setActiveConflictResult] = useState<ConflictCheckResult | null>(null);
   const [checkingActiveConflict, setCheckingActiveConflict] = useState(false);
 
-  // Preview, College Event, Override & Rejection modals
-  const [previewEvent, setPreviewEvent] = useState<CampusEvent | null>(null);
+  // College Event, Override & Rejection modals
   const [showCollegeEventModal, setShowCollegeEventModal] = useState(false);
   const [leadOverrideTargetId, setLeadOverrideTargetId] = useState<string | null>(null);
   const [leadOverrideReason, setLeadOverrideReason] = useState("");
@@ -293,7 +312,12 @@ function PrincipalClientDeskInner({
           venueId: activeEvent.venue_id,
           startTime: activeEvent.start_time,
           endTime: activeEvent.end_time,
-          targetAudience: (activeEvent.target_audience || ["All Students"]) as TargetAudience[],
+          audience:
+            activeEvent.audience ??
+            legacyAudienceToSelection(
+              activeEvent.target_audience,
+              activeEvent.origin_type,
+            ),
           excludeEventId: activeEvent.id,
         });
         if (isMounted) {
@@ -456,6 +480,25 @@ function PrincipalClientDeskInner({
 
       {/* WORKSPACE CONTENT AREA */}
       <div className="flex-1 flex min-w-0 h-full overflow-hidden bg-white">
+        {detailEventId && events.find((e) => e.id === detailEventId) ? (
+          <InternalEventDetailView
+            event={events.find((e) => e.id === detailEventId)!}
+            coordinator={null}
+            backHref="/principal"
+            backLabel={
+              activeTab === "history"
+                ? "Decision History"
+                : activeTab === "master-schedule"
+                ? "Master Calendar"
+                : activeTab === "reports"
+                ? "Closure Reports"
+                : "Review Inbox"
+            }
+            onBack={handleCloseEventDetail}
+            embedded
+          />
+        ) : (
+          <>
         {activeTab === "inbox" && (
           <PrincipalInboxView
             pendingEvents={pendingEvents}
@@ -465,7 +508,7 @@ function PrincipalClientDeskInner({
             onSetMobileDetailView={setMobileDetailView}
             checkingActiveConflict={checkingActiveConflict}
             activeConflictResult={activeConflictResult}
-            onInspectLiveNotice={(ev) => setPreviewEvent(ev)}
+            onInspectLiveNotice={handleOpenEventDetail}
             onOpenReject={handleOpenReject}
             onApprove={handleApprove}
             actionInProgress={actionInProgress}
@@ -484,7 +527,7 @@ function PrincipalClientDeskInner({
             calendarCategoryFilter={calendarCategoryFilter}
             onCategoryFilterChange={setCalendarCategoryFilter}
             availableCategories={availableCategories}
-            onSelectEvent={(ev) => setPreviewEvent(ev)}
+            onSelectEvent={handleOpenEventDetail}
           />
         )}
 
@@ -494,7 +537,7 @@ function PrincipalClientDeskInner({
             completedReportEvents={completedReportEvents}
             onRefresh={loadExecutiveQueue}
             onNotify={(msg, type) => showToast(msg, type || "success")}
-            onSelectEvent={(ev) => setPreviewEvent(ev)}
+            onSelectEvent={handleOpenEventDetail}
           />
         )}
 
@@ -507,7 +550,7 @@ function PrincipalClientDeskInner({
             onStatusFilterChange={setHistoryStatusFilter}
             historySearch={historySearch}
             onSearchChange={setHistorySearch}
-            onSelectEvent={(ev) => setPreviewEvent(ev)}
+            onSelectEvent={handleOpenEventDetail}
           />
         )}
 
@@ -518,8 +561,9 @@ function PrincipalClientDeskInner({
             communities={communities}
             onRefresh={loadExecutiveQueue}
             onNotify={(msg, type) => showToast(msg, type || "success")}
-            onOpenCollegeEventModal={() => setShowCollegeEventModal(true)}
           />
+        )}
+          </>
         )}
       </div>
 
@@ -589,14 +633,6 @@ function PrincipalClientDeskInner({
           </button>
         </div>
       </Modal>
-
-      {/* STUDENT DETAIL PREVIEW MODAL */}
-      {previewEvent && (
-        <EventDetailModal
-          event={previewEvent}
-          onClose={() => setPreviewEvent(null)}
-        />
-      )}
 
       {/* REJECTION REASON MODAL */}
       <PrincipalRejectionModal

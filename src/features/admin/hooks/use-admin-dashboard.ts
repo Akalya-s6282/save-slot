@@ -27,6 +27,7 @@ import { eventsApi } from "@/features/events/api";
 import { useAuth } from "@/context/auth-context";
 
 const VALID_TABS: AdminTab[] = [
+  "overview",
   "departments",
   "communities",
   "users",
@@ -57,9 +58,26 @@ export function useAdminDashboard() {
   const { user, loading: authLoading, logout } = useAuth();
 
   const tabFromUrl = searchParams.get("tab");
-  const activeTab: AdminTab = isValidAdminTab(tabFromUrl)
-    ? tabFromUrl
-    : "departments";
+  const isArchiveAlias = tabFromUrl === "archive";
+  const activeTab: AdminTab = isArchiveAlias
+    ? "all-events"
+    : isValidAdminTab(tabFromUrl)
+      ? tabFromUrl
+      : "overview";
+  const initialEventsScope: "active" | "archive" = isArchiveAlias
+    ? "archive"
+    : "active";
+  const statusParam = searchParams.get("status");
+  const initialEventsStatusFilter: "all" | "published" | "pending" | "rejected" =
+    statusParam === "published" ||
+    statusParam === "pending" ||
+    statusParam === "rejected"
+      ? statusParam
+      : "all";
+  const selectedDepartmentId =
+    activeTab === "departments" ? searchParams.get("dept") : null;
+  const selectedCommunityId =
+    activeTab === "communities" ? searchParams.get("community") : null;
 
   const [allEvents, setAllEvents] = useState<CampusEvent[]>([]);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
@@ -135,6 +153,7 @@ export function useAdminDashboard() {
 
       const myGen = ++refreshGenerationRef.current;
       const startEpochs = { ...sectionEpochsRef.current };
+      setNowTimestamp(Date.now());
 
       try {
         const [
@@ -288,9 +307,44 @@ export function useAdminDashboard() {
   }, [authLoading, user, loadData]);
 
   const handleTabChange = useCallback(
-    (tab: AdminTab) => {
+    (tab: AdminTab, options?: { status?: "all" | "published" | "pending" | "rejected" }) => {
       const params = new URLSearchParams(searchParams.toString());
       params.set("tab", tab);
+      params.delete("dept");
+      params.delete("community");
+      if (options?.status && options.status !== "all") {
+        params.set("status", options.status);
+      } else {
+        params.delete("status");
+      }
+      router.push(`/admin?${params.toString()}`, { scroll: false });
+    },
+    [router, searchParams],
+  );
+
+  const handleSelectDepartment = useCallback(
+    (departmentId: string | null) => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("tab", "departments");
+      if (departmentId) {
+        params.set("dept", departmentId);
+      } else {
+        params.delete("dept");
+      }
+      router.push(`/admin?${params.toString()}`, { scroll: false });
+    },
+    [router, searchParams],
+  );
+
+  const handleSelectCommunity = useCallback(
+    (communityId: string | null) => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("tab", "communities");
+      if (communityId) {
+        params.set("community", communityId);
+      } else {
+        params.delete("community");
+      }
       router.push(`/admin?${params.toString()}`, { scroll: false });
     },
     [router, searchParams],
@@ -424,10 +478,10 @@ export function useAdminDashboard() {
 
   // User Handlers
   const handleCreateUser = useCallback(
-    async (data: NewUserData) => {
+    async (data: NewUserData): Promise<AdminUserRow> => {
       setIsSubmittingModal(true);
       try {
-        await adminApi.createUser({
+        const res = await adminApi.createUser({
           fullName: data.fullName,
           email: data.email,
           password: data.password,
@@ -436,6 +490,8 @@ export function useAdminDashboard() {
           departmentId: data.departmentId || null,
           communityAssignments: data.communityAssignments,
         });
+        sectionEpochsRef.current.users += 1;
+        setUsers((prev) => upsertById(prev, res.user));
         const refreshed = await loadData(true);
         setShowAddUserModal(false);
         if (refreshed !== "superseded") {
@@ -446,6 +502,7 @@ export function useAdminDashboard() {
             refreshed === "ok" ? "success" : "error",
           );
         }
+        return res.user;
       } catch (err) {
         showNotice(
           err instanceof Error ? err.message : "Failed to create user",
@@ -714,8 +771,8 @@ export function useAdminDashboard() {
     });
   }, []);
 
-  const handleConfirmDelete = useCallback(async () => {
-    if (!deleteTarget) return;
+  const handleConfirmDelete = useCallback(async (): Promise<boolean> => {
+    if (!deleteTarget) return false;
     setActionInProgress(deleteTarget.id);
     try {
       if (deleteTarget.type === "event") {
@@ -745,8 +802,10 @@ export function useAdminDashboard() {
         showNotice("Department removed.");
       }
       setDeleteTarget(null);
+      return true;
     } catch (err) {
       showNotice(err instanceof Error ? err.message : "Delete failed", "error");
+      return false;
     } finally {
       setActionInProgress(null);
     }
@@ -761,10 +820,11 @@ export function useAdminDashboard() {
   );
 
   const archivedCount = useMemo(() => {
-    if (!nowTimestamp) return 0;
-    return allEvents.filter(
-      (e) => e.end_time && new Date(e.end_time).getTime() < nowTimestamp,
-    ).length;
+    return allEvents.filter((e) => {
+      if (e.status === "completed") return true;
+      if (!nowTimestamp || !e.end_time) return false;
+      return new Date(e.end_time).getTime() < nowTimestamp;
+    }).length;
   }, [allEvents, nowTimestamp]);
 
   const hydratedUsers = useMemo(() => {
@@ -790,7 +850,13 @@ export function useAdminDashboard() {
 
   return {
     activeTab,
+    initialEventsScope,
+    initialEventsStatusFilter,
+    selectedDepartmentId,
+    selectedCommunityId,
     handleTabChange,
+    handleSelectDepartment,
+    handleSelectCommunity,
     allEvents,
     users: hydratedUsers,
     venues,
@@ -827,6 +893,7 @@ export function useAdminDashboard() {
     setPreviewEvent,
     publishedCount,
     archivedCount,
+    nowTimestamp,
     eligibleUsers,
     loadData,
     handleSaveSettings,

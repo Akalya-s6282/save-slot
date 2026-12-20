@@ -54,7 +54,7 @@ Public QR verification lookup by `reference_number` (e.g. `AISAT/2026-27/CSE/014
 - `POST /api/auth/login`: Email + password sign-in protected by `auth_rate_limits`.
 - `POST /api/auth/logout`: Clears `saveslot_session`.
 - `GET /api/auth/me`: Returns current user profile, `departmentId`, assigned `communities`, and effective permissions (`isActingHod`, `isFic`, etc.).
-- `POST /api/conflicts/check` *(Authenticated — returns `401` if signed out)*: Checks soft (`pending_stage2`, `pending_executive`) and hard (`published`) venue overlaps, target audience overlaps, and the 7-day advance notice policy. Returns up to 3 `SafeSlotSuggestion` alternatives.
+- `POST /api/conflicts/check` *(Authenticated — returns `401` if signed out)*: Checks soft (`pending_stage2`, `pending_executive`) and hard (`published`) venue overlaps, intersecting target populations, and the 7-day advance notice policy. Audience payloads identify selected `departments` (empty means all departments), whether `students` are included, optional `studentYears` (empty means all years), and independent `faculty` / `staff` flags. A target group intersects only when both events share people in that group. Returns up to 3 `SafeSlotSuggestion` alternatives.
 - `POST /api/auth/reset-password/request` & `POST /api/auth/reset-password/confirm`: Self-service password reset for Admin-provisioned accounts.
 
 ---
@@ -71,8 +71,9 @@ Lists proposals created by the caller or belonging to their Community/Department
 
 Creates a `draft` or submits straight to `pending_stage2` (or `published` if P/VP creates a `college` event).
 
-- **Overdue Gate (`403`):** Blocks `lead` and `staff` from submitting new proposals whenever `overdueReports.length > 0`.
+- **Overdue Gate (`403`):** Blocks `lead` and `staff` from submitting new proposals whenever `overdueReports.length > 0` (filtered to events the caller is still authorized to submit via `canSubmitClosureReport`).
 - **Key Payload Fields:** `originType`, `primaryDepartmentId` / `primaryCommunityId`, `coHosts` (`[{ entityType, id }]`), `mentors` (`[{ name, roleTitle, organization, mentorType }]`), `estimatedBudget`, `fundingSource`, `coordinatorId` *(optional for College events)*.
+- **Audience payload:** `audience: { departments: string[], students: boolean, studentYears: string[], faculty: boolean, staff: boolean }`. Empty `departments` means all campus departments; empty `studentYears` means all student years. Department selection scopes every selected group. College events always target students, faculty, and staff campus-wide.
 
 ### 4.3 `PUT /api/workspace/events/[id]` & `POST /api/workspace/events/[id]/submit`
 
@@ -134,9 +135,9 @@ Submits the post-event NAAC/NBA closure report (`event_reports` + confirmed `eve
 *Requires `admin` (read endpoints also allow `principal`/`vice_principal` where noted). Legacy `DELETE /api/admin/events/[id]` requires `admin`; `POST /api/admin/events/[id]/status` delegates to executive approval (`principal`/`vice_principal`).*
 
 - `GET / PATCH /api/admin/settings`: Update `college_settings` (college name, `short_code` prefix, letterhead subtitle, logo URL, academic year start month, and scheduling policy settings `allow_sundays`, `campus_open_time`, `campus_close_time`).
-- `GET / POST /api/admin/departments` & `GET / PATCH / DELETE /api/admin/departments/[id]`: Manage departments (`CSE`, `ECE`, `EEE`, `AI`, `ME`, `CE`), assign `hod_user_id` & `acting_hod_user_id`, and emergency `is_acting_hod_active` toggle.
-- `GET / POST / DELETE /api/admin/departments/[id]/members`: List, add/reactivate (`coordinator` | `staff`), and remove `department_members` who are authorized to propose official events for that department (accessible to `admin`, `principal`, `vice_principal`, and the scoped `hod` / acting HOD).
-- `GET / POST /api/admin/communities`, `GET / PATCH / DELETE /api/admin/communities/[id]`, & `POST / DELETE /api/admin/communities/[id]/members`: Manage Internal/External communities (`scope`, `code`) and link `lead` / `fic` users.
+- `GET / POST /api/admin/departments` & `GET / PATCH / DELETE /api/admin/departments/[id]`: Manage departments (`CSE`, `ECE`, `EEE`, `AI`, `ME`, `CE`), assign `hod_user_id` & `acting_hod_user_id`, and emergency `is_acting_hod_active` toggle. `GET /api/admin/departments` includes grouped active `team_count` per department; `GET /api/admin/departments/[id]` returns the department, active `teamMembers`, bounded `users` (limit 20 + `hasMoreUsers`), and recent `events` (limit 15).
+- `GET / POST / DELETE /api/admin/departments/[id]/members`: List, add/reactivate (`coordinator` | `staff`), and remove `department_members` for that department (accessible to `admin`, `principal`, `vice_principal`, and the scoped `hod` / acting HOD). Only `coordinator` members (plus HOD/Acting HOD and executives) can propose or manage department events; `staff` members have read-only access in `/lead`.
+- `GET / POST /api/admin/communities`, `GET / PATCH / DELETE /api/admin/communities/[id]`, & `POST / DELETE /api/admin/communities/[id]/members`: Manage Internal/External communities (`scope`, `code`) and link `lead` / `fic` users. `GET /api/admin/communities/[id]` returns the community along with bounded `members` (limit 30 + `hasMoreMembers`) and recent `events` (limit 15).
 - `GET / POST / PATCH /api/admin/venues` & `PATCH / DELETE /api/admin/venues/[id]`: Campus venue CRUD.
 - `GET / POST /api/admin/users` & `GET / PATCH / DELETE /api/admin/users/[id]`: Create and manage staff/lead/approver accounts (`role`, `department_id`, `designation`).
 

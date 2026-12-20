@@ -23,6 +23,7 @@ export function EventCard({ event, onSelect }: EventCardProps) {
   const startDate = toDate(event.start_time);
   const endDate = toDate(event.end_time);
   const leadName = event.community?.lead_name;
+  const coverImageUrl = !imageError ? event.cover_image_url : null;
 
   const isSameDayEvent = isSameDay(startDate, endDate);
 
@@ -53,7 +54,7 @@ export function EventCard({ event, onSelect }: EventCardProps) {
           <span className="text-[11px] font-medium text-zinc-600 truncate">
             {getEventHostLabel(event)}
             {leadName && (
-              <span className="text-zinc-400 font-normal"> · {formatDisplayName(leadName)}</span>
+              <span className="text-zinc-500 font-normal"> · {formatDisplayName(leadName)}</span>
             )}
           </span>
         </div>
@@ -64,11 +65,11 @@ export function EventCard({ event, onSelect }: EventCardProps) {
       </div>
 
       {/* Cover Media Banner (Clean, unencumbered by floating pills) */}
-      <div className="relative aspect-[16/9] w-full bg-zinc-100 overflow-hidden border-b border-zinc-100/90">
-        {event.cover_image_url && !imageError ? (
+      <div className="relative aspect-[16/7] w-full bg-zinc-100 overflow-hidden border-b border-zinc-100/90">
+        {coverImageUrl ? (
           <>
             <Image
-              src={event.cover_image_url}
+              src={coverImageUrl}
               alt={event.title}
               fill
               sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
@@ -78,18 +79,16 @@ export function EventCard({ event, onSelect }: EventCardProps) {
             <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/30 via-transparent to-transparent pointer-events-none" />
           </>
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-zinc-50 via-zinc-100/50 to-zinc-50">
-            <div className={`w-11 h-11 rounded-xl ${catStyle.bg} ${catStyle.border} border flex items-center justify-center mb-2 shadow-2xs`}>
+          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-zinc-50 via-zinc-100/50 to-zinc-50">
+            <div className={`w-11 h-11 rounded-xl ${catStyle.bg} ${catStyle.border} border flex items-center justify-center shadow-2xs`}>
               <CalendarIcon className={`w-5 h-5 ${catStyle.text}`} />
             </div>
-            <span className="text-xs font-semibold text-zinc-700 line-clamp-1">{event.title}</span>
-            <span className="text-[10px] text-zinc-400 mt-0.5">{event.community?.name || "Campus Community"}</span>
           </div>
         )}
       </div>
 
       {/* Body Area */}
-      <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
+      <div className="p-4 flex-1 flex flex-col gap-3">
         <div>
           {/* Integrated Calendar Date Tile + Event Title */}
           <div className="flex items-start gap-3">
@@ -98,7 +97,7 @@ export function EventCard({ event, onSelect }: EventCardProps) {
               <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 leading-tight pt-1">
                 {format(startDate, "MMM")}
               </span>
-              <span className="text-base font-extrabold text-zinc-900 leading-none pb-1">
+              <span className="text-base font-bold text-zinc-900 leading-none pb-1">
                 {format(startDate, "d")}
               </span>
             </div>
@@ -108,7 +107,7 @@ export function EventCard({ event, onSelect }: EventCardProps) {
               <h3 className="text-sm font-semibold text-zinc-900 group-hover:text-indigo-600 transition-colors line-clamp-2 leading-snug">
                 {event.title}
               </h3>
-              <div className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500 font-mono">
+              <div className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500 tabular-nums">
                 <Clock className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                 <span className="truncate font-medium">
                   {isSameDayEvent
